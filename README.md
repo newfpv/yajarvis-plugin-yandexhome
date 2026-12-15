@@ -1,68 +1,54 @@
-# Яндекс Умный дом — модуль Rust
+<p align="center">
+  <a href="https://github.com/newfpv/yajarvis-plugin-yandexhome/releases/latest"><img src="assets/hero.png" alt="Яндекс Умный дом — официальный плагин YaJarvis. Управление устройствами Яндекса и все показания датчиков — с единицами и временем обновления." width="100%"></a>
+</p>
 
-Реализация находится в `jarvis/modules/yandexhome/`, без зависимости от ядра и Go.
-Подключается отдельной Cargo feature `yandexhome`:
+<p align="center">
+  <a href="#установка"><img src="assets/btn-install.png" height="44" alt="Установить из панели"></a>&nbsp;&nbsp;
+  <a href="https://github.com/newfpv/yajarvis-plugin-yandexhome/releases/latest"><img src="assets/btn-release.png" height="44" alt="Последний релиз"></a>&nbsp;&nbsp;
+  <a href="https://docs.neewfpv.com/yajarvis/"><img src="assets/btn-wiki.png" height="44" alt="Открыть Вики"></a>
+</p>
 
-```sh
-JARVIS_FEATURES=homeassistant,yandexhome scripts/rs-build.sh 0.9.71-rs
-# Или только Яндекс:
-cd jarvis
-cargo build --release --target aarch64-unknown-linux-musl --features yandexhome
-```
+<p align="center">
+  <a href="https://github.com/newfpv/yajarvis-plugin-yandexhome/releases/latest"><img src="https://img.shields.io/github/v/release/newfpv/yajarvis-plugin-yandexhome?style=flat-square&amp;label=release&amp;color=23232e&amp;labelColor=14141b" alt="Последний релиз"></a>
+  <a href="https://github.com/newfpv/yajarvis-plugin-yandexhome/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/newfpv/yajarvis-plugin-yandexhome/release.yml?style=flat-square&amp;label=build&amp;color=23232e&amp;labelColor=14141b" alt="Сборка"></a>
+  <a href="https://github.com/newfpv/yajarvis-plugin-yandexhome/stargazers"><img src="https://img.shields.io/github/stars/newfpv/yajarvis-plugin-yandexhome?style=flat-square&amp;color=23232e&amp;labelColor=14141b" alt="Звёзды"></a>
+  <img src="https://img.shields.io/badge/Lua_5.4-23232e?style=flat-square&amp;labelColor=14141b" alt="Lua">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-23232e?style=flat-square&amp;labelColor=14141b" alt="Лицензия MIT"></a>
+</p>
 
-Модуль из выбранной сборки можно установить через каталог плагинов. Экран
-«Яндекс Умный дом» привязан к его провайдеру и не требует общего Go-плагина `home`.
-При включении отдельного модуля прежний объединённый провайдер его не подменяет.
+<br>
 
-Токен вводится в существующем экране подключения. Перед сохранением модуль
-проверяет доступ к каталогу; неудачная проверка сохраняет прежний токен.
-Пустой токен отключает подключение. Требуются права `iot:view` и `iot:control`
-из [официального протокола Яндекса](https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/platform-protocol).
+<p align="center">
+  <img src="assets/features.png" alt="Возможности плагина «Яндекс Умный дом»" width="100%">
+</p>
 
-Перенесены:
+## Возможности
 
-- каталог устройств, комнат, групп, активных сценариев и голосовых фраз;
-- контекст возможностей для модели и общий инструмент `smart_home`;
-- быстрые команды включения/выключения, цвета и температуры белого;
-- выбор света в комнате колонки или в явно названной комнате;
-- RGB/HSV, яркость, диапазоны, режимы и переключатели по возможностям устройства;
-- запуск активных сценариев и управление включением групп;
-- кэш каталога по аккаунту с обновлением после действий;
-- сетевой маршрут из ядра: напрямую или через выбранный VPN.
-
-Подтверждение устройства проверяется по его ID, типу умения и instance.
-Отсутствующий результат, `ERROR`, неполное подтверждение группы и неизвестные
-устройства не считаются полным успехом. Формат сверяется с документацией
-[действий устройств](https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/platform-capabilities)
-и [действий группы](https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/platform-group-capabilities).
-
-Модуль принимает маршрут отдельным аргументом от хоста, игнорирует прокси из
-переменных окружения и при ошибке выбранного VPN возвращает ошибку подключения.
-Запросы изменения состояния не повторяются автоматически. В ядре также закрыто
-окно прямого подключения до запуска VPN или при смене его настроек.
-
-Проверка без реального дома:
-
-```sh
-cd jarvis
-cargo test --workspace --features homeassistant,yandexhome
-```
-
-Тесты поднимают локальный сервер с ответами протокола Яндекса. Проверка на живой
-колонке и реальном аккаунте отдельно; автоматическая сборка набора модулей
-через панель ещё не перенесена.
+- Управление устройствами Яндекс Умного дома голосом и из ассистента.
+- Показания всех датчиков с единицами и временем обновления.
+- Команды без комнаты относятся к комнате колонки, «весь дом» — ко всему дому.
+- Работает через официальный API Яндекс IoT.
 
 ## Установка
 
-Официальный плагин [YaJarvis](https://github.com/newfpv/YaJarvis): панель колонки → «Плагины» → «Каталог» → «Яндекс Умный дом» → «Установить».
-Колонка скачивает архив из [последнего релиза](https://github.com/newfpv/yajarvis-plugin-yandexhome/releases/latest)
-и сверяет его контрольную сумму.
+1. Откройте панель колонки с [YaJarvis](https://github.com/newfpv/YaJarvis) 0.10.0 или новее.
+2. «Плагины» → «Каталог» → «Яндекс Умный дом» → «Установить».
 
-## Выпуск версии
+Колонка сама скачает архив из [последнего релиза](https://github.com/newfpv/yajarvis-plugin-yandexhome/releases/latest), сверит контрольную сумму
+и будет обновлять плагин, когда выйдет новая версия.
 
-1. Поднимите `version` в `plugin.json`.
-2. Поставьте тег `v<версия>` и отправьте его: `git tag v1.2.3 && git push origin v1.2.3`.
-3. GitHub Actions соберёт архив и опубликует релиз. Каталог в ядре берёт версию из `plugins/index.json`
-   репозитория YaJarvis — обновите её там же.
+## Настройки
 
-Лицензия: MIT.
+Настройки плагина — на его странице в панели колонки: «Плагины» → «Яндекс Умный дом». Там же вход в аккаунт, если он нужен.
+
+## Для разработчиков
+
+```sh
+luac -p main.lua                  # проверка синтаксиса (Lua 5.4)
+```
+
+Выпуск версии: поднимите `version` в `plugin.json`, поставьте тег `v<версия>` и отправьте его —
+GitHub Actions соберёт архив, `SHA256SUMS` и опубликует релиз. Каталог плагинов берёт версию из
+[`plugins/index.json`](https://github.com/newfpv/YaJarvis/blob/main/plugins/index.json) ядра — обновите её там же.
+
+<p align="center"><sub>Официальный плагин <a href="https://github.com/newfpv/YaJarvis">YaJarvis</a> · MIT</sub></p>
