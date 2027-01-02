@@ -732,6 +732,125 @@ local function iot(st, method, path, body, timeout_ms, max_tries)
   return v
 end
 
+-- nil: все дома. Пустое множество: фильтр есть, но ни один дом не доступен.
+-- Сохраняем только выбранные ID. Имена и устройства живут в текущем каталоге.
+local selected
+
+local function load_selection()
+  local ok, value = pcall(jarvis.store.get, "selected_households")
+  if ok and value == nil then selected = nil; return end
+  selected = {}
+  if ok and type(value) == "table" then
+    for _, id in ipairs(value) do
+      if type(id) == "string" and id ~= "" then selected[id] = true end
+    end
+  end
+end
+
+local function save_selection(next_set)
+  local ids
+  if next_set then
+    ids = {}
+    for id in pairs(next_set) do ids[#ids + 1] = id end
+    table.sort(ids)
+  end
+  -- Одна запись. При ошибке хранилища старый выбор остаётся в силе.
+  jarvis.store.set("selected_households", ids)
+  selected = next_set
+  if account_state then invalidate(account_state) end
+end
+
+local function filter_households(res)
+  if not selected then return res end
+  local allowed, devices = {}, {}
+  for _, h in ipairs(arr(res.households)) do
+    if selected[h.id] then allowed[h.id] = true end
+  end
+  local function keep(items, field)
+    local result = {}
+    for _, item in ipairs(arr(items)) do
+      if type(item) == "table" and allowed[item[field]] then result[#result + 1] = item end
+    end
+    return result
+  end
+  res.households = keep(res.households, "id")
+  res.devices = keep(res.devices, "household_id")
+  res.rooms = keep(res.rooms, "household_id")
+  res.scenarios = keep(res.scenarios, "household_id")
+  for _, d in ipairs(res.devices) do
+    if type(d.id) == "string" then devices[d.id] = true end
+  end
+  local groups = {}
+  for _, g in ipairs(keep(res.groups, "household_id")) do
+    local safe = #arr(g.devices) > 0
+    for _, id in ipairs(arr(g.devices)) do
+      if not devices[id] then safe = false; break end
+    end
+    if safe then groups[#groups + 1] = g end
+  end
+  res.groups = groups
+  return res
+end
+
+local function panel_action(req)
+  local multi = req.action == "toggle-households"
+  if not multi and req.action ~= "pick-household" then error("Неизвестное действие") end
+  if not account_state or account_state.token == "" then
+    return {message = "Откройте подключение Яндекс Умного дома и повторите выбор."}
+  end
+  local st = account_state
+  local data = iot(st, "GET", {"user", "info"}, nil, 6000, 1)
+  if st ~= account_state then return {message = "Аккаунт изменился. Откройте список заново."} end
+  local homes, valid = {}, {}
+  for _, h in ipairs(arr(data.households)) do
+    local id = opt_str(h.id)
+    if id ~= "" and #id <= 500 and not valid[id] then
+      valid[id] = true
+      homes[#homes + 1] = h
+    end
+  end
+  local function summary()
+    if not selected then return "Активны все дома." end
+    local n = 0
+    for id in pairs(selected) do if valid[id] then n = n + 1 end end
+    if n == 0 then return "Выбранные дома недоступны. Выберите дом заново." end
+    return "Выбрано домов: " .. n .. " из " .. #homes .. "."
+  end
+  local step = multi and "toggle" or "pick"
+  local val = opt_str(req.value)
+  if req.step == step then
+    if val == "all" then
+      save_selection(nil)
+      return {message = summary()}
+    end
+    if multi and val == "done" then return {message = summary()} end
+    local id = val:match("^home:(.+)$")
+    if not valid[id] then return {message = "Дом недоступен. Откройте список заново."} end
+    local next_set = {}
+    if multi and selected then
+      for key in pairs(selected) do if valid[key] then next_set[key] = true end end
+    end
+    next_set[id] = not next_set[id] or nil
+    if not next(next_set) then
+      return {message = "Последний дом оставлен активным. Для снятия фильтра выберите «Все дома»."}
+    end
+    save_selection(next_set)
+    if not multi then return {message = summary()} end
+  end
+  local options = {{value="all", label="Все дома"}}
+  if multi then options[#options + 1] = {value="done", label="Готово"} end
+  for i, h in ipairs(homes) do
+    if #options == 100 then break end
+    local name = opt_str(h.name)
+    if name == "" then name = "Дом " .. i end
+    name = name:sub(1, (utf8.offset(name, 111) or (#name + 1)) - 1)
+    local mark = selected and selected[h.id] and "✓ " or ""
+    options[#options + 1] = {value="home:" .. h.id, label=mark .. name}
+  end
+  return {message=summary(), prompt={step=step, type="select", options=options,
+    label=multi and "Выберите дома по очереди" or "Выберите дом"}}
+end
+
 local function get_catalog(st, force, timeout_ms)
   if st.token == "" then error("Яндекс Умный дом не подключён") end
   if not force then
@@ -741,6 +860,7 @@ local function get_catalog(st, force, timeout_ms)
   local epoch = st.epoch
   local ok, res = pcall(iot, st, "GET", { "user", "info" }, nil, timeout_ms)
   if ok then
+    res = filter_households(res)
     if st.epoch == epoch then
       st.catalog = res
       st.at = jarvis.now()
@@ -1097,6 +1217,8 @@ local function fast_cmd(st, text, room, alice)
 end
 
 return {
+  init = load_selection,
+  panel_action = panel_action,
   tools = READ_TOOLS,
   service = function(req)
     assert(req.method == "yandexhome", "Неизвестный сервис")

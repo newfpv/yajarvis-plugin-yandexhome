@@ -13,12 +13,23 @@
   ],
   "permissions": [
     "network",
-    "tools"
+    "tools",
+    "storage"
   ],
   "network_allow": [
     "api.iot.yandex.net"
   ],
   "author": "YaJarvis",
   "min_core": "0.10.0",
-  "homepage": "https://github.com/newfpv/yajarvis-plugin-yandexhome"
+  "homepage": "https://github.com/newfpv/yajarvis-plugin-yandexhome",
+  "actions": [
+    {
+      "id": "pick-household",
+      "label": "Выбрать дом"
+    },
+    {
+      "id": "toggle-households",
+      "label": "Мультивыбор домов"
+    }
+  ]
 }
